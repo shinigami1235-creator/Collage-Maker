@@ -84,6 +84,16 @@ body {
 .order .thumb b { position: absolute; top: 3px; left: 3px; font: 600 11px/16px var(--font); background: rgba(16,28,43,.72); color: #fff; border-radius: 3px; padding: 0 4px; }
 .order .thumb.shown { border-color: var(--primary); }
 .order .thumb.lifted { opacity: .55; cursor: grabbing; }
+.order .thumb em { position: absolute; left: 0; right: 0; bottom: 0; font: 600 11px/15px var(--font); text-align: center; background: var(--primary); color: #fff; border-radius: 0 0 3px 3px; }
+/* under a finger the strip scrolls, a hold lifts a photo, and the cross shows
+   only on the photo tapped last */
+@media (pointer: coarse) {
+  .order .thumb { touch-action: pan-x; -webkit-touch-callout: none; -webkit-user-select: none; }
+  .order .drop { display: none; width: 32px; height: 32px; }
+  .order .thumb.cur .drop { display: flex; }
+  .order .thumb.cur .drop::after { content: ""; position: absolute; inset: -6px; }
+  .order .thumb.lifted { opacity: .8; transform: scale(1.06); }
+}
 .order .thumb:focus-visible { outline: 3px solid var(--primary); outline-offset: 1px; }
 @media (max-width: 699px) {
   .order.on { gap: 6px; margin-top: 4px; }
@@ -132,17 +142,31 @@ body {
 /* the divider's handle lies over the line drawn on the picture */
 #divider-track { position: absolute; pointer-events: none; display: none; }
 #divider-track.on { display: block; }
-#divider-grip { position: absolute; top: 0; left: 0; width: 48px; height: 100%; pointer-events: auto; touch-action: none; cursor: ew-resize; outline: none; }
+/* the picture itself takes every press, so a second finger beside the handle
+   still makes a pinch. The handle shows where to hold and takes the arrow keys. */
+#divider-grip { position: absolute; top: 0; left: 0; width: 48px; height: 100%; pointer-events: none; outline: none; }
+.knob { position: absolute; left: 2px; top: 76%; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; background: #fff; border: 1px solid rgba(16,28,43,.18); box-shadow: 0 2px 8px rgba(16,28,43,.35); }
+.knob::before, .knob::after { content: ""; position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -5px; border: solid var(--primary); border-width: 2px 0 0 2px; }
+.knob::before { left: 11px; transform: rotate(-45deg); }
+.knob::after { right: 11px; transform: rotate(135deg); }
+/* what is moving right now, over the top of the picture */
+.live { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 2; pointer-events: none; white-space: nowrap;
+  font: 600 14px/20px var(--font); padding: 5px 14px; border-radius: 999px; background: rgba(16,28,43,.82); color: #fff; }
+.live.busy::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; animation: turn 1s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .live.busy::before { animation: none; } }
+/* which photo a drag or a pinch moves, always in sight under the picture */
+.move-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; width: 100%; max-width: 560px; min-height: 44px; margin-top: 6px; user-select: none; -webkit-user-select: none; }
+.move-bar .btn { flex: 0 0 auto; touch-action: manipulation; }
+.move-bar .seg { flex: 1 1 auto; min-width: 0; margin: 0; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.move-bar .seg .btn { min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-say { flex: 1 1 auto; min-width: 0; margin: 0; font: 500 14px/19px var(--font); color: #16324F; }
+.add-more { flex: 0 0 auto; width: 44px; padding: 0; font-size: 22px; }
 #divider-grip:focus-visible { box-shadow: inset 0 0 0 2px var(--primary); border-radius: 6px; }
-/* the line under the picture: the strip of photos, what dragging does, and Full screen */
+/* the line under the bar: the strip of photos and Full screen */
 .stage-row { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; width: 100%; max-width: 900px; margin-top: 6px; }
 .stage-row .order.on { margin-top: 0; flex: 0 1 auto; min-width: 0; }
-.hint {
-  flex: 1 1 0; min-width: 72px; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-  font: 600 13px/17px var(--font); color: var(--muted); pointer-events: none;
-}
-/* the row is as tall as the strip or the button, so the hint can come and go
-   without the picture moving */
 .stage-row .full-open { margin-left: auto; }
 
 .panel { display: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
@@ -173,6 +197,10 @@ body {
   background: var(--surface); border-top: 1px solid var(--line);
 }
 .save-bar .grow { margin-left: auto; }
+.save-opts { display: contents; }
+.save-more { display: none; }
+#messages .msg-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#messages .msg-row .btn { color: var(--text); }
 
 .btn {
   font: 500 14px/18px var(--font); min-height: 40px; padding: 0 13px;
@@ -304,9 +332,14 @@ input[type=date] { min-height: 40px; padding: 0 8px; width: 100%; font: 500 14px
 .fine-bar { display: none; }
 .fine-bar > * { width: 100%; max-width: 560px; margin-left: auto; margin-right: auto; }
 body.full .top, body.full .tools, body.full .controls, body.full .save-bar,
-body.full #messages, body.full .update, body.full #ios-note, body.full .full-open { display: none !important; }
+body.full .update, body.full #ios-note, body.full .full-open { display: none !important; }
 body.full .work { display: flex; flex-direction: column; padding: 6px 6px 0; gap: 0; }
 body.full .stage-wrap { flex: 1 1 auto; padding: 0 0 6px; }
+body.full .add-more, body.full.few .stage-row { display: none; }
+body.full #messages { bottom: auto; top: calc(10px + env(safe-area-inset-top)); }
+.fine-more { display: none; flex-direction: column; gap: 6px; }
+body.fine-open .fine-more { display: flex; }
+#fine-tune[aria-expanded="true"] { border-color: var(--primary); color: var(--primary); font-weight: 600; }
 body.full .fine-bar {
   display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto;
   padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
@@ -317,7 +350,6 @@ body.full .fine-bar {
 .fine-row .btn { padding: 0 10px; min-width: 44px; }
 .fine-row .seg { margin: 0; flex: 1 1 auto; }
 .fine-row .seg .btn { min-width: 0; padding: 0 2px; font-size: 14px; }
-body.full .hint { display: none !important; }
 .fine-read { font: 600 14px/20px var(--font); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fine-pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .fine-pad .btn { font-size: 18px; padding: 0; }
@@ -331,8 +363,6 @@ body.full .hint { display: none !important; }
   body.full .fine-bar { flex: 0 0 300px; justify-content: center; overflow-y: auto; border-top: none;
     border-left: 1px solid var(--line-strong); padding: 8px calc(10px + env(safe-area-inset-right)) 8px 10px; }
   body.full .fine-row { flex-wrap: wrap; }
-  body.full .fine-row .seg { flex: 1 1 100%; }
-  body.full #fine-moves:not(.hidden) ~ #full-done { flex: 1 1 100%; }
 }
 @media (pointer: coarse) {
   .full-open { min-height: 38px; font-size: 15px; padding: 0 16px; }
@@ -373,6 +403,16 @@ body.full .hint { display: none !important; }
   .panel { border: none; border-radius: 0; }
   .panel h3 { display: none; }
   .save-bar label[for="size"] { display: none; }
+  /* the controls fold away, so the picture gets their room until a tab is tapped */
+  body.shut .controls { display: none; }
+  .tool { position: relative; }
+  .tool.on::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 6px; height: 6px; margin-left: -4px;
+    border: solid currentColor; border-width: 2px 0 0 2px; transform: rotate(45deg); }
+  .tool.on[aria-expanded="true"]::after { transform: rotate(225deg); bottom: 8px; }
+  .move-bar, .stage-row { max-width: 640px; }
+  body.has-photos #ios-note { display: none; }
+  /* just above the tabs, clear of the picture */
+  #messages { bottom: calc(104px + env(safe-area-inset-bottom)); padding: 0 10px; }
 }
 
 /* phones: tighter tabs so all seven tools still show */
@@ -381,7 +421,17 @@ body.full .hint { display: none !important; }
   .top .count { display: none; }
   .top .client-chip { max-width: 96px; }
   .tab-mode { padding: 0 9px; }
-  .save-bar { flex-wrap: wrap; gap: 6px; }
+  .save-bar { flex-wrap: wrap; gap: 6px; padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .save-more { display: flex; flex-direction: column; justify-content: center; text-align: left; flex: 1 1 38% !important; padding: 0 10px !important; overflow: hidden; }
+  .save-more .g-name { font: 600 14px/18px var(--font); color: var(--primary); }
+  .save-more .g-hint { font: 400 12px/15px var(--font); color: var(--muted); white-space: nowrap; }
+  .save-opts { order: -1; display: none; flex: 1 1 100%; flex-wrap: wrap; gap: 6px; }
+  .save-bar.open .save-opts { display: flex; }
+  .stage-wrap { padding: 0 10px 6px; }
+  .move-bar { gap: 6px; }
+  /* with a tab open the strip gives its room to the picture */
+  body:not(.shut):not(.full) .stage-row { display: none; }
+  .move-bar > .btn { padding: 0 10px; font-size: 15px; }
   /* what and shape on the first row, size, format, Share and Save on the second */
   .save-bar select { flex: 1 1 18%; min-width: 0; padding-left: 6px; padding-right: 18px; font-size: 14px; }
   .save-bar select#post, .save-bar select#what { flex: 1 1 40%; }
@@ -395,11 +445,35 @@ body.full .hint { display: none !important; }
 @media (max-width: 360px) {
   .tools { gap: 2px; padding: 0 4px; }
   .tool { padding: 0 3px; font-size: 12px; }
+  .move-bar { gap: 4px; }
+  .move-bar .seg .btn { padding: 0 1px; font-size: 13px; }
+  .move-bar > .btn { padding: 0 7px; font-size: 14px; }
 }
 
 @media (max-height: 700px) and (max-width: 999px) {
   .controls { max-height: 32vh; }
   .top { padding-top: calc(5px + env(safe-area-inset-top)); padding-bottom: 5px; }
+}
+/* a phone on its side: the picture on the left, the tabs and their controls on the right */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 999px) {
+  body:not(.full) .work { display: grid; grid-template-columns: minmax(0, 1fr) 310px; grid-template-rows: auto minmax(0, 1fr); padding-top: 6px; }
+  body:not(.full) .stage-wrap { grid-column: 1; grid-row: 1 / 3; }
+  .tools { grid-column: 2; grid-row: 1; padding: 0 4px; gap: 2px; }
+  .tool { padding: 0 3px; font-size: 13px; }
+  .tool.on::after { display: none; }
+  .controls, body.shut .controls { display: block; grid-column: 2; grid-row: 2; max-height: none; }
+  body.full .controls { display: none; }
+  .top .tab-mode { min-height: 38px; }
+  .top { padding-top: 4px; padding-bottom: 4px; }
+  .save-bar { padding-top: 5px; padding-bottom: calc(5px + env(safe-area-inset-bottom)); }
+  /* the bar and Full screen share one line */
+  .stage-row .order.on, .add-more { display: none; }
+  .stage-row { position: absolute; right: 14px; bottom: 6px; width: auto; margin: 0; }
+  body:not(.full) .stage-row { display: flex; }
+  .full-open { min-height: 44px; font-size: 14px; padding: 0 12px; }
+  body:not(.full) .move-bar { align-self: flex-start; max-width: calc(100% - 112px); gap: 4px; }
+  .move-bar .btn { padding: 0 6px; font-size: 13px !important; }
+  body.full .fine-bar { justify-content: safe center; }
 }
 </style>
 </head>
@@ -440,10 +514,24 @@ body.full .hint { display: none !important; }
 
     <div class="stage-wrap">
       <canvas id="stage"></canvas>
-      <div id="divider-track"><div id="divider-grip" role="slider" tabindex="0" aria-label="Divider between Before and After" aria-valuemin="0" aria-valuemax="100"></div></div>
+      <div id="divider-track"><div id="divider-grip" role="slider" tabindex="0" aria-label="Divider between Before and After" aria-valuemin="0" aria-valuemax="100"><span class="knob" aria-hidden="true"></span></div></div>
+      <div class="live hidden" id="live" role="status"></div>
+      <div class="move-bar" id="move-bar">
+        <div class="seg" id="moves" role="group" aria-label="What a drag or a pinch moves">
+          <button class="btn" type="button" id="moves-move">Divider</button>
+          <button class="btn" type="button" id="moves-first">Before</button>
+          <button class="btn" type="button" id="moves-second">After</button>
+          <button class="btn" type="button" id="moves-both">Both</button>
+          <button class="btn" type="button" id="moves-one">One photo</button>
+          <button class="btn" type="button" id="moves-all">All photos</button>
+        </div>
+        <p class="bar-say hidden" id="bar-say"></p>
+        <button class="btn btn-primary hidden" type="button" id="bar-stop">Cancel</button>
+        <button class="btn" type="button" id="bar-undo">Undo</button>
+      </div>
       <div class="stage-row">
         <div class="order" id="order" aria-label="Order of the photos"></div>
-        <div class="hint hidden" id="swipe-hint">Drag left and right</div>
+        <button class="btn add-more" type="button" id="add-more" aria-label="Add more photos">+</button>
         <button class="full-open" type="button" id="full-open">Full screen</button>
       </div>
     </div>
@@ -457,7 +545,7 @@ body.full .hint { display: none !important; }
           <button class="btn btn-primary" type="button" id="add">Add photos</button>
           <button class="btn" type="button" id="cam-open" data-plan="camera">Take a photo</button>
         </div>
-        <p class="note">Tap × on a photo in the strip to take it out.</p>
+        <p class="note">Tap a photo in the strip, then × to take it out.</p>
         <div class="hidden" id="pair-field">
           <div class="field">
             <label for="pair-left">Left photo</label>
@@ -617,7 +705,7 @@ body.full .hint { display: none !important; }
           <button class="btn btn-primary" type="button" id="line-auto">Auto line up</button>
           <button class="btn" type="button" id="line-undo">Undo</button>
         </div>
-        <p class="pin-say hidden" id="pin-note"></p>
+        <p class="pin-say hidden" id="tap-note"></p>
         <div class="actions hidden" id="line-closer-row">
           <button class="btn btn-primary" type="button" id="line-closer" data-plan="basic">Try the closer match</button>
         </div>
@@ -650,19 +738,10 @@ body.full .hint { display: none !important; }
         <details class="group" data-group="move">
           <summary><span class="g-name">Move and size</span><span class="g-hint"></span></summary>
           <div class="g-body">
-            <div class="seg" id="moves" role="group" aria-label="Moves">
-              <button class="btn" type="button" id="moves-move">Divider</button>
-              <button class="btn" type="button" id="moves-first">First</button>
-              <button class="btn" type="button" id="moves-second">Second</button>
-              <button class="btn" type="button" id="moves-both">Both</button>
-            </div>
-            <div class="field" id="zoom-field">
-              <label for="zoom-scope">Zoom works on</label>
-              <select id="zoom-scope">
-            <option value="all" selected>All photos</option>
-            <option value="one">One photo</option>
-          </select>
-            </div>
+            <select id="zoom-scope" hidden>
+              <option value="all" selected>All photos</option>
+              <option value="one">One photo</option>
+            </select>
             <span class="count" id="picked"></span>
             <div class="field" style="margin-top:8px">
               <label for="photo-size">Size <span class="count" id="photo-size-read">100%</span></label>
@@ -1011,12 +1090,12 @@ body.full .hint { display: none !important; }
         <h4 class="sub">How to use it</h4>
         <ol class="steps">
           <li>Add the photos, or paste one with Ctrl+V. They fill the cells in the order you picked them. Swap trades two over, and Before and After stay on their own side. The set is kept on this device after every change, so closing the app and opening it again brings it back. Start over keeps the photos and takes off the line up, cut-outs, covers, marks and labels. End session clears the photos and the kept set. Both need a second press.</li>
-          <li>Layout: Fits the photos picks the rows from how many photos there are. With a fixed layout and fewer photos than it holds, Empty squares set to Taken out drops the empty cells and centres the last row. On a computer or a tablet, the strip under the picture shows every photo in order. Drag one along it to change the order, or use the arrow keys.</li>
-          <li>Swipe with more than two photos: pick the Left photo and the Right photo under Photos, like Day 1 and Day 3 or Baseline and Day 7. Each photo comes back where it was last put, and a tap on a photo in the strip puts it on the right. Line up every photo on the first, under Line up, matches all of them to the first photo so any two make a pair. Labels then has a row for every photo.</li>
-          <li>Pick a tool. It decides what dragging on the picture does and shows only the controls for that job.</li>
-          <li>Photos: drag a photo inside its cell to move it, and scroll or pinch to zoom.</li>
+          <li>Layout: Fits the photos picks the rows from how many photos there are. With a fixed layout and fewer photos than it holds, Empty squares set to Taken out drops the empty cells and centres the last row. The strip under the picture shows every photo in order and + adds more. Drag a photo along it to change the order, or use the arrow keys. On a phone, hold a photo until it lifts and then drag it.</li>
+          <li>Swipe with more than two photos: pick the Left photo and the Right photo under Photos, like Day 1 and Day 3 or Baseline and Day 7. Each photo comes back where it was last put, and a tap on a photo in the strip puts it on the right. While Before is picked under the picture, the tap puts it on the left. Line up every photo on the first, under Line up, matches all of them to the first photo so any two make a pair. Labels then has a row for every photo.</li>
+          <li>Pick a tool. It decides what dragging on the picture does and shows only the controls for that job. On a phone, tap the open tab again to close its controls and make the picture bigger.</li>
+          <li>The buttons under the picture pick what moves. Before and After move that photo alone, Both moves the two together at the same rate and Divider slides the divider while the photos stay put. With more than two photos in Grid, pick One photo or All photos. Drag with one finger to move, pinch to zoom and twist two fingers to turn. On a computer, drag to move and scroll to zoom. Undo sits beside the buttons.</li>
           <li>Background: Remove the background finds the person on every photo, or anything that stands apart from a plain background. Draw around it takes a loose loop drawn a little outside the subject and moves it in onto the subject's edge, for a hand, a product or a busy background. The line can keep what is inside, add it back or take it away, and drawing stays on until Done. The Erase and Restore brushes fix small bits by hand, and Undo and Redo step through every change. The removed part shows the background colour, and shows in faint red on screen while the Photos tool is open.</li>
-          <li>Line up: in Swipe, drag a photo to move it or drag the divider to slide it. A press on the divider slides it under every tool, so a label or a cover near it never gets in the way. The photo you touch becomes the one picked under Moves, and the arrows, Size and Turn work on it. Both moves the two together. In Grid, Zoom works on All photos zooms them together to the same spot.</li>
+          <li>Line up: the arrows, Size and Turn work on the photo picked under the picture. In Swipe, the round handle slides the divider under every tool. A tap on a photo picks it while Before or After is on.</li>
           <li>Auto line up matches small spots across the photos and moves, sizes and turns each photo onto the first, even one taken on its side. It runs by itself when the second photo of a pair goes in. Auto line up works on the main subject, the person or the arm, so a floor or a wall that moved does not pull it off. Line up on a part has you draw around something on the first photo, like a scar or a mole, and finds the same part on the other photos even when they are turned or closer. Two-point line up has you tap the same two spots on each photo instead, like both pupils. Four-point line up takes four spots and also matches the camera angle, for a photo taken from the side. A magnifier shows under your finger while you tap. When the first photo has its background removed, the photos lined up on it get the same cut. When the spots don't match, Auto line up uses the points of the face or the body instead. When nothing works, Try the closer match shows under Line up. It downloads about 40 MB the first time and holds up when the light, the angle or the background changed a lot, like a cup shot on two different tables. Closer match on every line up, under More, uses it every time.</li>
           <li>View: See-through lays the second photo over the first at half strength and Differences shows only where they differ. Both are for checking the line up and never show in the saved picture.</li>
           <li>Fill the frame zooms the photos together until no background shows. Centre both puts the photos back in the middle at their own size. Reset and line up does the same and then runs Auto line up again. Undo or Ctrl+Z takes back the last move, size or turn.</li>
@@ -1024,13 +1103,13 @@ body.full .hint { display: none !important; }
           <li>Cover: Cover the eyes finds the eyes on every photo and covers them with the cover picked, a bar, a blur, an oval or a block. Each eye gets its own cover, from corner to corner and as tall as the eye is open, and the bridge of the nose stays clear, unless Eyes is set to Both eyes together. Press it after lining up, since a cover stays where it was put when a photo moves. Or drag over the eyes, a name or an address. A cover lands on the same spot of every photo, or only on its own with This photo only. Drag a cover to move it. The picked cover has a round handle to tilt it and a square corner to size it.</li>
           <li>Mark: drag to draw an arrow, circle, line or box. With Shows on set to Both photos it appears on every photo at the same spot. Drag a mark to move it, or an end to reshape it.</li>
           <li>Video: Record the swipe runs the divider across by itself. Record while I drag follows what you do until you press Stop. Record every photo in order shows the first photo, then wipes each next one in from the right with its label, for Day 1, Day 2, Day 3 and on. Time on each photo sets how long each one stays. Untick a photo to leave it out, like a Day 3 that adds nothing. Every video plays back before it is saved: Save the video keeps it, Record again throws it away and records the same kind again, and Throw it away only closes it.</li>
-          <li>Full screen: one photo close up, with arrows that move a pixel per tap and buttons that turn it a tenth of a degree.</li>
+          <li>Full screen: the picture takes the whole screen. Grid shows one photo at a time there. Fine tune opens arrows that move a photo one pixel per tap and buttons that turn it a tenth of a degree.</li>
           <li>Each tool shows its main buttons at the top. Tap a group under them, like Layout or Remove the background, to open its settings. The line under a group's name shows what it is set to, and a group left open stays open next time.</li>
-          <li>To take a photo out of the set, tap × on it in the strip under the picture, then tap Take out.</li>
-          <li>Press Save, or Share on a phone to send the picture straight to another app. The menu next to Save picks the whole picture or each photo as its own file: plain is the photo only, and marked adds its label, covers, marks and watermark. With PDF, each photo goes on its own page.</li>
+          <li>To take a photo out of the set, tap it in the strip under the picture, tap × and then tap Take out.</li>
+          <li>Press Save, or Share on a phone to send the picture straight to another app. The menu next to Save, under File options on a phone, picks the whole picture or each photo as its own file: plain is the photo only, and marked adds its label, covers, marks and watermark. With PDF, each photo goes on its own page.</li>
           <li>Light: Matched to the first photo evens out the brightness, contrast and colour of the other photos to the first, measured on the part each one shows, so a darker room or a warmer lamp does not change how the result looks. As taken puts them back.</li>
           <li>Brand kit, at the bottom of Labels: open it, set the credit, the watermark and its logo once, type a name and press Save as a kit. Picking the kit later puts them all back.</li>
-          <li>The shape picker, beside Size, fits the picture into an Instagram post, a story or reel, a square or a wide video. In Swipe the frame takes that shape from edge to edge, and the swipe video uses it too. In Grid the background colour fills around the photos.</li>
+          <li>The shape picker, beside Size and under File options on a phone, fits the picture into an Instagram post, a story or reel, a square or a wide video. In Swipe the frame takes that shape from edge to edge, and the swipe video uses it too. In Grid the background colour fills around the photos.</li>
           <li>Clients keeps a folder for each client on this device, worked through in three steps: Consent, Photos, and Before and after. Each folder holds dated photos, and the photo consent form signed on screen with two separate answers, one for the record and one for posting online. Take a photo over the latest opens the client's last photo as Before and the camera over it, and the new photo goes into the folder by itself. A PIN locks every folder, and Export as PDF makes one file with the forms and every photo. Backup saves one file of every folder to keep in Google Drive or iCloud Drive, and Restore a backup brings it back on this device or a new one. Batch makes a before and after for each ticked client at once, from their first and latest photo.</li>
           <li>Take a photo opens the camera with the first photo laid faintly over it, for shooting the next photo from the same spot. Photo shows the first photo faint, strong or off. Outline draws its edges, or only the subject's outline, as solid gold lines. Black out turns everything outside the subject black, using the first photo's removed background, or a loop drawn around the subject in the camera. The light reading says when the room is brighter or darker than in the first photo. When the first photo shows a face or a body, the camera finds the same points live: the first photo's in light blue and the live ones in white, with one line at the top saying what to change, like Move closer, Move the camera left or Chin up a little. Guide set to Auto shot takes the photo by itself once everything matches and holds still for a moment. Hints only gives the lines without taking the photo, and Off hides them. The photo goes into the next empty cell, or the picked one, and lines up by itself.</li>
         </ol>
@@ -1090,45 +1169,43 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre>
 
 
   <div class="fine-bar" id="fine-bar">
-    <div class="fine-row">
+    <div class="fine-row" id="fine-cells">
       <button class="btn" type="button" id="fine-prev" aria-label="Previous photo">&lsaquo;</button>
       <span class="fine-read grow" id="fine-read"></span>
       <button class="btn" type="button" id="fine-next" aria-label="Next photo">&rsaquo;</button>
-      <div class="seg grow hidden" id="fine-moves" role="group" aria-label="Moves">
-        <button class="btn" type="button" data-value="first">First</button>
-        <button class="btn" type="button" data-value="second">Second</button>
-        <button class="btn" type="button" data-value="both">Both</button>
-        <button class="btn" type="button" data-value="move">Divider</button>
+    </div>
+    <div class="fine-more" id="fine-more">
+      <p class="fine-say" id="fine-scope-say"></p>
+      <div class="fine-pad" id="fine-pad">
+        <button class="btn" type="button" id="fine-left" aria-label="Move left">&larr;</button>
+        <button class="btn" type="button" id="fine-up" aria-label="Move up">&uarr;</button>
+        <button class="btn" type="button" id="fine-down" aria-label="Move down">&darr;</button>
+        <button class="btn" type="button" id="fine-right" aria-label="Move right">&rarr;</button>
+        <button class="btn" type="button" id="fine-smaller" aria-label="Smaller">&minus;</button>
+        <button class="btn" type="button" id="fine-bigger" aria-label="Bigger">+</button>
+        <button class="btn" type="button" id="fine-turn-left" aria-label="Turn left">&#8634;</button>
+        <button class="btn" type="button" id="fine-turn-right" aria-label="Turn right">&#8635;</button>
       </div>
-      <button class="btn btn-primary" type="button" id="full-done">Done</button>
-    </div>
-    <div class="fine-row" id="fine-tools">
-      <button class="btn grow" type="button" id="fine-undo">Undo</button>
-      <button class="btn grow" type="button" id="fine-view">Split</button>
-      <button class="btn grow" type="button" id="fine-fill">Fill the frame</button>
-    </div>
-    <div class="fine-row">
-      <button class="btn grow" type="button" id="fine-reline">Reset and line up</button>
-      <button class="btn grow" type="button" id="fine-centre">Centre both</button>
-    </div>
-    <div class="fine-row" id="fine-scope-row">
-      <span class="fine-say grow" id="fine-scope-say"></span>
-      <button class="btn" type="button" id="fine-scope">This one only</button>
-    </div>
-    <div class="fine-pad" id="fine-pad">
-      <button class="btn" type="button" id="fine-left" aria-label="Move left">&larr;</button>
-      <button class="btn" type="button" id="fine-up" aria-label="Move up">&uarr;</button>
-      <button class="btn" type="button" id="fine-down" aria-label="Move down">&darr;</button>
-      <button class="btn" type="button" id="fine-right" aria-label="Move right">&rarr;</button>
-      <button class="btn" type="button" id="fine-smaller" aria-label="Smaller">&minus;</button>
-      <button class="btn" type="button" id="fine-bigger" aria-label="Bigger">+</button>
-      <button class="btn" type="button" id="fine-turn-left" aria-label="Turn left">&#8634;</button>
-      <button class="btn" type="button" id="fine-turn-right" aria-label="Turn right">&#8635;</button>
+      <div class="fine-row">
+        <button class="btn grow" type="button" id="fine-reline">Reset and line up</button>
+        <button class="btn grow" type="button" id="fine-centre">Centre both</button>
+      </div>
+      <div class="fine-row">
+        <button class="btn grow" type="button" id="fine-fill">Fill the frame</button>
+        <button class="btn grow" type="button" id="fine-view">Split</button>
+      </div>
     </div>
     <p class="fine-say hidden" id="fine-note"></p>
+    <div class="fine-row" id="fine-tools">
+      <button class="btn grow" type="button" id="fine-auto">Auto line up</button>
+      <button class="btn grow" type="button" id="fine-tune" aria-expanded="false" aria-controls="fine-more">Fine tune</button>
+      <button class="btn btn-primary" type="button" id="full-done">Done</button>
+    </div>
   </div>
 
-  <div class="save-bar">
+  <div class="save-bar" id="save-bar">
+    <button class="btn save-more" type="button" id="save-more" aria-expanded="false" aria-controls="save-opts"><span class="g-name">File options</span><span class="g-hint" id="save-hint"></span></button>
+    <div class="save-opts" id="save-opts">
     <select id="what" style="width:auto" aria-label="What to save">
       <option value="picture" selected>Whole picture</option>
       <option value="plain">Each photo, plain</option>
@@ -1153,6 +1230,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre>
       <option value="image/png">PNG</option>
       <option value="pdf">PDF</option>
     </select>
+    </div>
     <span class="grow"></span>
     <button class="btn hidden" type="button" id="share">Share</button>
     <button class="btn btn-primary" type="button" id="save">Save</button>
@@ -3364,13 +3442,27 @@ var stage = el('stage');
 var ctx = stage.getContext('2d');
 var nextId = 1;
 
-function message(text, ok) {
+/* actions is a list of [word, what it does] shown as buttons under the text. */
+function message(text, ok, actions) {
   var box = document.createElement('div');
   box.className = ok === 'note' ? 'msg note' : ok ? 'msg ok' : 'msg';
   box.textContent = text;
+  if (actions && actions.length) {
+    var row = document.createElement('div');
+    row.className = 'msg-row';
+    actions.forEach(function (one) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn';
+      button.textContent = one[0];
+      button.addEventListener('click', one[1]);
+      row.appendChild(button);
+    });
+    box.appendChild(row);
+  }
   box.addEventListener('click', function () { box.remove(); });
   el('messages').appendChild(box);
-  setTimeout(function () { box.remove(); }, ok ? 4000 : 8000);
+  setTimeout(function () { box.remove(); }, actions ? 7000 : ok ? 4000 : 8000);
 }
 
 function readable(bytes) {
@@ -3505,10 +3597,14 @@ function stageRoom() {
   var wrap = stage.parentElement;
   var style = window.getComputedStyle(wrap);
   var wide = (wrap.clientWidth || 900) - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-  /* the line under the picture always keeps its room, so the picture does
-     not jump when the hint comes and goes */
-  var row = wrap.querySelector('.stage-row').offsetHeight;
-  var high = (wrap.clientHeight || 600) - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - (row ? row + 6 : 0);
+  /* the two lines under the picture always keep their room, so the picture
+     does not jump when the words in them change */
+  var under = 0;
+  ['.move-bar', '.stage-row'].forEach(function (name) {
+    var line = wrap.querySelector(name);
+    if (line.offsetHeight && getComputedStyle(line).position !== 'absolute') under += line.offsetHeight + 6;
+  });
+  var high = (wrap.clientHeight || 600) - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - under;
   return { width: Math.max(200, Math.min(wide, 900)), height: Math.max(120, high) };
 }
 
@@ -3585,7 +3681,7 @@ function paint() {
   var room = stageRoom();
   var width = room.width;
   var tall = frameHeight(config, width);
-  if (tall > room.height) width = Math.max(120, Math.floor(width * room.height / tall));
+  if (tall > room.height) width = Math.max(60, Math.floor(width * room.height / tall));
   stagePx = width;
   var box = mode === 'swipe' ? null : layoutOf(config, width);
   var height = mode === 'swipe' ? Math.round(width / (config.ratio || 1)) : Math.round(box.height);
@@ -3634,6 +3730,13 @@ function paint() {
     drawLoupe(ctx);
     if (close < 0) {
       markZoom(ctx, grid);
+      if (linkedZoom() && (tool === 'photos' || tool === 'line') && picked >= 0) {
+        ctx.strokeStyle = 'rgba(31,94,153,.6)';
+        ctx.lineWidth = 2;
+        grid.rects.forEach(function (rect, i) {
+          if (cells[i] && cells[i].image && i !== picked) ctx.strokeRect(rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2);
+        });
+      }
       if (picked >= 0 && grid.rects[picked]) {
         var rect = grid.rects[picked];
         ctx.strokeStyle = '#1F5E99';
@@ -3743,6 +3846,8 @@ function report() {
   tapeButtons();
   var shown = flipTarget()[0];
   el('flip-cell').checked = Boolean(shown && shown.flip);
+  el('save-hint').textContent = [chosen('format'), postShape() ? chosen('post') : chosen('size')].join(', ');
+  moveBar();
   fineControls();
 }
 
@@ -3753,6 +3858,8 @@ function refresh() {
   var any = photos.length > 0;
   el('empty').classList.toggle('hidden', any);
   el('workspace').classList.toggle('hidden', !any);
+  document.body.classList.toggle('has-photos', any);
+  document.body.classList.toggle('few', photos.length < 3);
   paint();
   autoLine();
 }
@@ -3812,7 +3919,7 @@ el('picker').addEventListener('change', function () {
   if (el('picker').files.length) addFiles(el('picker').files);
   el('picker').value = '';
 });
-['choose', 'add'].forEach(function (id) {
+['choose', 'add', 'add-more'].forEach(function (id) {
   el(id).addEventListener('click', function () { el('picker').click(); });
 });
 [el('empty'), el('workspace')].forEach(function (zone) {
@@ -3906,7 +4013,6 @@ function showMode(next) {
   el('tab-grid').classList.toggle('on', next === 'grid');
   el('tab-swipe').classList.toggle('on', next === 'swipe');
   buildDrag();
-  el('swipe-hint').classList.toggle('hidden', next !== 'swipe');
   el('layout-field').classList.toggle('hidden', next === 'swipe');
   emptiesField();
   setDoing(dragFor(tool));
@@ -4016,7 +4122,7 @@ function lineAll() {
       forgetUndo();
       labelRows();
       paint();
-      say('Every photo is lined up on ' + (photoWords(first) || first.stem) + '. Pick any two above, or record every photo in order under Video.');
+      tell('Every photo is lined up on ' + (photoWords(first) || first.stem) + '. Pick any two above, or record every photo in order under Video.');
       return;
     }
     showPair(first, rest[n]);
@@ -4053,6 +4159,8 @@ function stripThumb(photo) {
 }
 
 var stripWas = '';
+/* the photo tapped last in the strip, which is the one that shows its cross */
+var stripCur = '';
 function orderStrip() {
   var now = photos.map(function (photo) { return photo.id; }).join('|');
   var changed = stripWas !== '' && now !== stripWas;
@@ -4075,6 +4183,12 @@ function buildStrip() {
     item.dataset.layoutId = 'photo-' + photo.id;
     item.setAttribute('aria-label', 'Photo ' + (index + 1) + ', ' + (photoWords(photo) || photo.stem) + '. Arrow keys move it.');
     if (mode === 'swipe' && cellOf(photo)) item.classList.add('shown');
+    if (photo.id === stripCur) item.classList.add('cur');
+    if (mode === 'swipe' && photos.length > 2 && cellOf(photo)) {
+      var side = document.createElement('em');
+      side.textContent = cells[0].image === photo ? 'Left' : 'Right';
+      item.appendChild(side);
+    }
     var view = document.createElement('canvas');
     view.width = 144;
     view.height = 108;
@@ -4091,6 +4205,8 @@ function buildStrip() {
     drop.setAttribute('aria-label', 'Take out photo ' + (index + 1));
     drop.addEventListener('click', function (event) {
       event.stopPropagation();
+      /* the tap that brings the cross up lands on it too, and doesn't count */
+      if (event.detail && dropDown !== drop) return;
       if (!drop.classList.contains('armed')) {
         drop.classList.add('armed');
         drop.textContent = 'Take out';
@@ -4190,16 +4306,36 @@ function commitOrder(ids) {
   paint();
 }
 
+/* A finger scrolls the strip, so a photo is lifted only after a short hold. A
+   mouse lifts it straight away. */
 var stripDrag = null;
+var STRIP_HOLD = 280;
+var dropDown = null;
 el('order').addEventListener('pointerdown', function (event) {
+  dropDown = event.target.closest('.drop');
   if (event.target.closest('.drop')) return;
   var item = event.target.closest('.thumb');
-  if (!item || event.button !== 0) return;
-  stripDrag = { id: event.pointerId, item: item, x: event.clientX, moved: false };
-  item.setPointerCapture(event.pointerId);
+  if (!item || event.button !== 0 || stripDrag) return;
+  var mine = stripDrag = { id: event.pointerId, item: item, x: event.clientX, y: event.clientY, moved: false, lifted: event.pointerType === 'mouse' };
+  if (mine.lifted) { item.setPointerCapture(event.pointerId); return; }
+  mine.timer = setTimeout(function () {
+    if (stripDrag !== mine) return;
+    mine.lifted = true;
+    item.classList.add('lifted');
+    if (navigator.vibrate) navigator.vibrate(10);
+  }, STRIP_HOLD);
 });
-el('order').addEventListener('pointermove', function (event) {
+/* once a photo is lifted the strip stays still under it */
+el('order').addEventListener('touchmove', function (event) {
+  if (stripDrag && stripDrag.lifted && event.cancelable) event.preventDefault();
+}, { passive: false });
+el('order').addEventListener('contextmenu', function (event) { event.preventDefault(); });
+window.addEventListener('pointermove', function (event) {
   if (!stripDrag || event.pointerId !== stripDrag.id) return;
+  if (!stripDrag.lifted) {
+    if (Math.hypot(event.clientX - stripDrag.x, event.clientY - stripDrag.y) > 8) { clearTimeout(stripDrag.timer); stripDrag = null; }
+    return;
+  }
   if (!stripDrag.moved && Math.abs(event.clientX - stripDrag.x) < 6) return;
   stripDrag.moved = true;
   var item = stripDrag.item, strip = el('order');
@@ -4221,13 +4357,20 @@ function stripUp(event) {
   if (!stripDrag || event.pointerId !== stripDrag.id) return;
   var was = stripDrag;
   stripDrag = null;
+  clearTimeout(was.timer);
   was.item.classList.remove('lifted');
   if (was.moved) { commitOrder(stripIds()); return; }
-  if (event.type === 'pointercancel') return;
+  /* a hold that went nowhere is not a tap */
+  if (event.type === 'pointercancel' || (event.pointerType !== 'mouse' && was.lifted)) return;
   var photo = photoById(was.item.dataset.id);
   if (!photo) return;
+  stripCur = photo.id;
+  [].forEach.call(el('order').querySelectorAll('.thumb'), function (one) { one.classList.toggle('cur', one === was.item); });
   if (mode === 'swipe') {
-    if (!cellOf(photo)) pickSide(1, photo);
+    /* a photo not on show goes to the side being moved, or to the right */
+    var single = lineMoves === 'first' || lineMoves === 'second';
+    if (!cellOf(photo)) pickSide(lineMoves === 'first' ? 0 : 1, photo);
+    else if (single) pickMove(cells[0].image === photo ? 'first' : 'second');
     return;
   }
   var cell = cellOf(photo);
@@ -4259,12 +4402,149 @@ function stagePoint(event) {
 }
 
 var drag = null;
+
+/* Every finger on the picture, where it is on the screen. One finger drags,
+   two fingers size, move and turn. */
+var fingers = new Map();
 var pinch = null;
+/* A finger has to travel this far before anything moves, so a tap or the first
+   finger of a pinch never shifts a photo. */
+var SLOP = { mouse: 2, pen: 5, touch: 8 };
+/* Two fingers have to twist this many degrees before the photo turns, so a
+   plain pinch leaves the turn alone. */
+var TWIST = 12;
+
+function fingerPair() {
+  var two = Array.from(fingers.values()).slice(0, 2);
+  var a = two[0], b = two[1];
+  return {
+    span: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+    angle: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI,
+    mid: stagePoint({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 })
+  };
+}
+
+/* The second finger takes over: whatever the first one had started is put back
+   and the two of them size the photo. */
+function startPinch() {
+  if (drag && drag.kind === 'swipe' && drag.live) swipePosition = drag.from;
+  drag = null;
+  moving = null;
+  if (marking) { if (marking.made) marks.pop(); marking = null; markPick = -1; markControls(); }
+  if (covering) { if (covering.box) covers.pop(); covering = null; coverPick = -1; coverControls(); }
+  if (lasso) { lasso.id = null; lasso.points = []; }
+  if (brush) { brush.id = null; brush.at = null; bgButtons(); }
+  if (areaPick) { areaPick.down = null; areaPick.box = null; areaPick.path = []; }
+  if (pins) { pins.down = null; pins.at = null; }
+  var now = fingerPair();
+  var rect = grid.rects[0], list;
+  if (mode === 'swipe') list = zoomList();
+  else {
+    var hit = cellAt(grid, now.mid.x, now.mid.y);
+    var index = picked >= 0 && !pins && !lasso && !brush ? picked : hit ? hit.index : Math.max(0, fullCell());
+    rect = grid.rects[index] || rect;
+    list = targets(index);
+  }
+  pinch = { span: now.span, angle: now.angle, mid: now.mid, twist: 0, turning: false, live: false, rect: rect, list: list };
+  paint();
+}
+
+function movePinch() {
+  if (!pinch || !pinch.list.length) return;
+  var now = fingerPair();
+  var factor = now.span / pinch.span;
+  if (!pinch.live) {
+    var perPixel = view.cssWidth / stage.getBoundingClientRect().width / view.k;
+    if (Math.abs(now.span - pinch.span) < 4 && Math.hypot(now.mid.x - pinch.mid.x, now.mid.y - pinch.mid.y) < 4 * perPixel) return;
+    pinch.live = true;
+    remember();
+    factor = 1;
+    pinch.mid = now.mid;
+  }
+  var twist = wrapTurn(now.angle - pinch.angle), turn = 0;
+  pinch.twist += twist;
+  if (pinch.turning) turn = twist;
+  else if (Math.abs(pinch.twist) > TWIST) pinch.turning = true;
+  shiftGroup(pinch.list, pinch.rect, pinch.mid, now.mid, factor, turn);
+  pinch.span = now.span;
+  pinch.angle = now.angle;
+  pinch.mid = now.mid;
+  liveSay(pinch.list);
+  paintSoon();
+}
+
+/* Moves, sizes and turns a group of photos as one, so photos that are lined up
+   stay lined up. The size stops for all of them when one reaches its limit, and
+   so does a move that would push one of them off the side. */
+function shiftGroup(list, rect, from, to, factor, turn) {
+  if (!list.length) return false;
+  var least = freeMove ? SMALLEST : 1;
+  list.forEach(function (cell) { factor = Math.min(8 / cell.zoom, Math.max(least / cell.zoom, factor)); });
+  var before = list.map(function (cell) {
+    var held = clampCell(cell, rect, cell.fx, cell.fy);
+    cell.fx = held.fx;
+    cell.fy = held.fy;
+    return { zoom: cell.zoom, fx: cell.fx, fy: cell.fy, turn: cell.turn };
+  });
+  var stopped = false;
+  list.forEach(function (cell) {
+    var spot = canvasToImage(cell, rect, from);
+    cell.zoom *= factor;
+    if (turn) cell.turn = wrapTurn((cell.turn || 0) + turn);
+    pinAt(cell, rect, spot.u, spot.v, to);
+    var at = imageToCanvas(cell, rect, spot.u, spot.v);
+    if (Math.hypot(at.x - to.x, at.y - to.y) > 0.01) stopped = true;
+  });
+  /* one photo alone, or photos that always fill the frame, slide along the edge instead */
+  if (stopped && freeMove && list.length > 1) {
+    list.forEach(function (cell, i) { Object.assign(cell, before[i]); });
+  }
+  return stopped;
+}
+
+/* Slides a group by dx and dy, each way on its own, so a photo stopped at the
+   side still moves up and down. */
+function slideGroup(list, rect, dx, dy) {
+  var at = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  var a = dx ? shiftGroup(list, rect, at, { x: at.x + dx, y: at.y }, 1, 0) : false;
+  var b = dy ? shiftGroup(list, rect, at, { x: at.x, y: at.y + dy }, 1, 0) : false;
+  return a || b;
+}
+
+/* Sizes a group about one point. */
+function zoomGroup(list, rect, x, y, factor) {
+  shiftGroup(list, rect, { x: x, y: y }, { x: x, y: y }, factor, 0);
+}
+
+function sideName(index) {
+  var cell = cells[index];
+  return cell && cell.label || (index ? 'After' : 'Before');
+}
+
+/* The words over the picture while photos are moving, so it is clear at once
+   which one has hold of the finger. */
+function liveSay(list) {
+  var one = list.length === 1 ? list[0] : null;
+  var text = one ? (cells.length === 2 ? sideName(cells.indexOf(one)) : photoName(cells.indexOf(one))) + ' ' + Math.round(one.zoom * 100) + '%'
+    + (Math.abs(one.turn || 0) >= 0.05 ? ', ' + turnText(one.turn) : '')
+    : list.length === 2 ? 'Both photos' : 'All photos';
+  liveShow(text, false);
+}
+function liveShow(text, busy) {
+  var box = el('live');
+  if (box.textContent !== text) box.textContent = text;
+  box.classList.toggle('hidden', !text);
+  box.classList.toggle('busy', Boolean(busy));
+}
 
 stage.addEventListener('pointerdown', function (event) {
   if (event.button !== 0) return;
   event.preventDefault();
   stage.setPointerCapture(event.pointerId);
+  stopGlide();
+  fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (fingers.size === 2) startPinch();
+  if (fingers.size > 1) return;
   var point = stagePoint(event);
   if (lasso) {
     if (lasso.id === null) { lasso.id = event.pointerId; lasso.points = [point]; }
@@ -4290,16 +4570,16 @@ stage.addEventListener('pointerdown', function (event) {
     return;
   }
   if (pins) {
-    if (pins.down) { pins.down.multi = true; pins.at = null; }
-    else { pins.down = { id: event.pointerId, x: event.clientX, y: event.clientY, multi: false }; pins.at = point; }
+    pins.down = { id: event.pointerId };
+    pins.at = point;
     paint();
     return;
   }
   /* In Swipe a press on the divider always slides it, whichever tool is open,
      so a label, a cover or a mark near it never gets in the way. */
+  var hold = { id: event.pointerId, x: point.x, y: point.y, sx: event.clientX, sy: event.clientY, slop: SLOP[event.pointerType] || SLOP.touch, live: false };
   if (mode === 'swipe' && viewMode === 'split' && nearDivider(point) && cells[0] && cells[0].image && cells[1] && cells[1].image) {
-    remember();
-    drag = { kind: 'swipe', id: event.pointerId, offset: point.x / stageWidth() - swipePosition };
+    drag = Object.assign(hold, { kind: 'swipe', from: swipePosition, offset: point.x / stageWidth() - swipePosition });
     return;
   }
   if (el('drag-does').value === 'mark') {
@@ -4328,11 +4608,11 @@ stage.addEventListener('pointerdown', function (event) {
     return;
   }
   if (el('drag-does').value === 'cover') {
-    var hold = coverGrab(point);
-    if (hold) {
-      coverPick = hold.index;
+    var grabbed = coverGrab(point);
+    if (grabbed) {
+      coverPick = grabbed.index;
       coverControls();
-      drag = { kind: 'cover', id: event.pointerId, hold: hold, x: point.x, y: point.y };
+      drag = { kind: 'cover', id: event.pointerId, hold: grabbed, x: point.x, y: point.y };
       paint();
       return;
     }
@@ -4340,59 +4620,33 @@ stage.addEventListener('pointerdown', function (event) {
     return;
   }
   if (mode === 'swipe') {
-    var doing = el('drag-does').value;
-    /* in See-through and Differences the photos lie on top of each other, so a
-       drag moves the photo picked under Moves */
-    var overlaid = viewMode !== 'split';
-    remember();
-    if (doing === 'move' && overlaid) {
-      lineMoves = 'second';
-      setDoing('second');
-      doing = 'second';
-    }
-    if (doing === 'move') {
-      swipePosition = Math.min(1, Math.max(0, point.x / stageWidth()));
-      drag = { kind: 'swipe', id: event.pointerId, offset: 0 };
-      paint();
+    /* The buttons under the picture say what moves, and a drag never changes
+       that. With Divider picked the photos stay put, wherever the finger lands.
+       In See-through and Differences there is no divider, so the second photo
+       moves. */
+    if (el('drag-does').value === 'move' && viewMode !== 'split') pickMove('second');
+    if (el('drag-does').value === 'move') {
+      drag = Object.assign(hold, { kind: 'swipe', from: swipePosition, offset: 0, jump: true });
       return;
     }
-    /* While lining up, a press on the divider slides it and a press on a photo
-       moves that photo, so there is no need to switch under Moves first. Both
-       still moves the two together. */
-    if (!overlaid && nearDivider(point)) {
-      drag = { kind: 'swipe', id: event.pointerId, offset: point.x / stageWidth() - swipePosition };
-      return;
-    }
-    if (!overlaid && doing !== 'both') {
-      var side = point.x < stageWidth() * swipePosition ? 'first' : 'second';
-      var sideCell = cells[side === 'first' ? 0 : 1];
-      if (side !== doing && sideCell && sideCell.image) {
-        lineMoves = side;
-        setDoing(side);
-      }
-    }
-    if (ensureRoom(swipeTargets())) {
-      say(ROOM_SAID);
-      paint();
-    }
-    drag = { kind: 'align', id: event.pointerId, x: point.x, y: point.y, rect: grid.rects[0] };
+    drag = Object.assign(hold, { kind: 'photos', rect: grid.rects[0], list: swipeTargets() });
     return;
   }
   var hit = cellAt(grid, point.x, point.y);
   if (!hit) return;
   picked = hit.index;
-  remember();
-  drag = cells[hit.index].image
-    ? { kind: 'pan', id: event.pointerId, x: point.x, y: point.y, rect: hit.rect }
-    : null;
+  drag = cells[hit.index].image ? Object.assign(hold, { kind: 'photos', rect: hit.rect, list: targets() }) : null;
   paint();
 });
 
-/* The divider can be grabbed within 24 screen pixels of it. */
+/* The divider can be grabbed within 24 screen pixels of its line, and anywhere
+   on its round handle. */
 function nearDivider(point) {
   var bounds = stage.getBoundingClientRect();
   var perPixel = view.cssWidth / bounds.width / view.k;
-  return Math.abs(point.x - stageWidth() * swipePosition) <= 24 * perPixel;
+  var across = Math.abs(point.x - stageWidth() * swipePosition) / perPixel;
+  var down = Math.abs((point.y - view.y) / perPixel - bounds.height * KNOB_AT);
+  return across <= 24 || Math.hypot(across, down) <= 34;
 }
 
 /* Over the divider the pointer shows that it slides sideways. */
@@ -4410,42 +4664,32 @@ function calm() { return !window.anime || !!(calmQuery && calmQuery.matches); }
 /* The divider's handle. It sits over the line drawn on the picture, follows
    the finger, and settles with a soft spring when let go. */
 var GRIP = 48;
-var grip = null;
-var gripBusy = false;
-var gripRest = 0;
-var gripTrack = { w: 0, h: 0 };
+var KNOB_AT = 0.76;
+var glide = null;
 function gripShown() {
   return mode === 'swipe' && viewMode === 'split' && !pins && !areaPick && !lasso && !brush && !taping &&
     !!(cells[0] && cells[0].image && cells[1] && cells[1].image);
 }
-function makeGrip() {
-  if (!window.anime) return;
-  if (grip) grip.revert();
-  var still = calm();
-  grip = anime.createDraggable('#divider-grip', {
-    y: false,
-    container: '#divider-track',
-    containerPadding: [0, -GRIP / 2, 0, -GRIP / 2],
-    cursor: { onHover: 'ew-resize', onGrab: 'ew-resize' },
-    dragThreshold: { mouse: 1, touch: 3 },
-    velocityMultiplier: still ? 0 : 0.35,
-    releaseEase: still ? 'linear' : anime.spring({ bounce: 0.12, duration: 450 }),
-    onGrab: function () { gripBusy = true; clearTimeout(gripRest); remember(); },
-    /* a release that has nowhere to go never reports settling, so the handle
-       gives control back on its own once the spring would have finished */
-    onRelease: function () { clearTimeout(gripRest); gripRest = setTimeout(function () { gripBusy = false; paintSoon(); }, 650); },
-    onUpdate: function (self) {
-      if (!gripBusy || !gripTrack.w) return;
-      swipePosition = Math.min(1, Math.max(0, (self.x + GRIP / 2) / gripTrack.w));
+function stopGlide() {
+  if (glide) { glide.pause(); glide = null; }
+}
+function glideTo(place) {
+  stopGlide();
+  place = Math.min(1, Math.max(0, place));
+  if (calm()) { swipePosition = place; paint(); return; }
+  var at = { v: swipePosition }, last = swipePosition;
+  glide = anime.animate(at, { v: place, ease: anime.spring({ bounce: 0.12, duration: 450 }),
+    onUpdate: function () {
+      /* anything else that sets the divider, like Reset or the video, wins */
+      if (swipePosition !== last) { stopGlide(); return; }
+      last = swipePosition = Math.min(1, Math.max(0, at.v));
       paintSoon();
     },
-    onSettle: function () { clearTimeout(gripRest); gripBusy = false; paintSoon(); },
-  });
+    onComplete: function () { glide = null; } });
 }
 /* Called after each paint, so the handle keeps up with the picture's size and
    with the divider moved by anything else (Reset, the video, a saved set). */
 function syncGrip() {
-  if (!gripTrack) return;
   var track = el('divider-track');
   var on = gripShown();
   track.classList.toggle('on', on);
@@ -4457,9 +4701,7 @@ function syncGrip() {
   track.style.height = h + 'px';
   var gripEl = el('divider-grip');
   gripEl.setAttribute('aria-valuenow', String(Math.round(swipePosition * 100)));
-  if (!grip) { gripEl.style.transform = 'translateX(' + (swipePosition * w - GRIP / 2) + 'px)'; return; }
-  if (w !== gripTrack.w || h !== gripTrack.h) { gripTrack = { w: w, h: h }; grip.refresh(); }
-  if (!gripBusy) grip.setX(swipePosition * w - GRIP / 2, true);
+  gripEl.style.transform = 'translateX(' + (swipePosition * w - GRIP / 2) + 'px)';
 }
 el('divider-grip').addEventListener('keydown', function (event) {
   var step = event.shiftKey ? 0.1 : 0.02;
@@ -4467,12 +4709,11 @@ el('divider-grip').addEventListener('keydown', function (event) {
     : event.key === 'Home' ? 0 : event.key === 'End' ? 1 : null;
   if (to === null) return;
   event.preventDefault();
+  stopGlide();
   remember();
   swipePosition = Math.min(1, Math.max(0, to));
   paint();
 });
-makeGrip();
-if (calmQuery && calmQuery.addEventListener) calmQuery.addEventListener('change', makeGrip);
 
 /* The strip of photos slides into its new order instead of jumping, and the
    grid's cells slide to their new places when a photo goes in, comes out or
@@ -4550,7 +4791,14 @@ function ensureRoom(list, rect) {
 }
 
 stage.addEventListener('pointermove', function (event) {
-  if (pins && ((pins.down && event.pointerId === pins.down.id && !pins.down.multi) || (!pins.down && event.pointerType === 'mouse'))) {
+  var finger = fingers.get(event.pointerId);
+  if (finger) { finger.x = event.clientX; finger.y = event.clientY; }
+  if (pinch) {
+    event.preventDefault();
+    if (finger && fingers.size > 1) movePinch();
+    return;
+  }
+  if (pins && ((pins.down && event.pointerId === pins.down.id) || (!pins.down && event.pointerType === 'mouse'))) {
     event.preventDefault();
     pins.at = stagePoint(event);
     paintSoon();
@@ -4619,39 +4867,37 @@ stage.addEventListener('pointermove', function (event) {
   var point = stagePoint(event);
   if (drag.kind === 'brand') { moveBrand(drag, point); paintSoon(); return; }
   if (drag.kind === 'cover') { moveCover(drag, point); paintSoon(); return; }
-  if (drag.kind === 'align') {
-    var adx = point.x - drag.x;
-    var ady = point.y - drag.y;
+  if (!drag.live) {
+    if (Math.hypot(event.clientX - drag.sx, event.clientY - drag.sy) < drag.slop) return;
+    drag.live = true;
+    remember();
+    /* picks up from here, so the photo doesn't jump by the distance already covered */
     drag.x = point.x;
     drag.y = point.y;
-    swipeTargets().forEach(function (cell) {
-      var at = placement(cell, drag.rect);
-      var held = clampCell(cell, drag.rect, cell.fx - (cell.flip ? -adx : adx) / at.width, cell.fy - ady / at.height);
-      cell.fx = held.fx;
-      cell.fy = held.fy;
-    });
-    paintSoon();
-    return;
+    if (drag.kind === 'swipe' && !drag.jump) drag.offset = point.x / stageWidth() - swipePosition;
   }
   if (drag.kind === 'swipe') {
-    swipePosition = Math.min(1, Math.max(0, point.x / stageWidth() - (drag.offset || 0)));
+    var now = event.timeStamp, was = swipePosition;
+    swipePosition = Math.min(1, Math.max(0, point.x / stageWidth() - drag.offset));
+    if (drag.at && now > drag.at) drag.speed = 0.6 * (swipePosition - was) / (now - drag.at) + 0.4 * (drag.speed || 0);
+    drag.at = now;
     paintSoon();
     return;
   }
-  var dx = point.x - drag.x;
-  var dy = point.y - drag.y;
+  slideGroup(drag.list, drag.rect, point.x - drag.x, point.y - drag.y);
   drag.x = point.x;
   drag.y = point.y;
-  targets().forEach(function (cell) {
-    var at = placement(cell, drag.rect);
-    var held = clampCell(cell, drag.rect, cell.fx - (cell.flip ? -dx : dx) / at.width, cell.fy - dy / at.height);
-    cell.fx = held.fx;
-    cell.fy = held.fy;
-  });
+  liveSay(drag.list);
   paintSoon();
 });
 
 function endDrag(event) {
+  fingers.delete(event.pointerId);
+  if (pinch) {
+    /* the finger left behind does nothing until it is lifted and put down again */
+    if (!fingers.size) { pinch = null; liveShow('', false); paint(); }
+    return;
+  }
   if (brush) {
     if (event.pointerId === brush.id) {
       brush.id = null;
@@ -4673,10 +4919,9 @@ function endDrag(event) {
     return;
   }
   if (pins && pins.down && event.pointerId === pins.down.id) {
-    var down = pins.down;
     pins.down = null;
     if (event.pointerType !== 'mouse') pins.at = null;
-    if (event.type === 'pointerup' && !down.multi) pinTap(stagePoint(event));
+    if (event.type === 'pointerup') pinTap(stagePoint(event));
     else paint();
     return;
   }
@@ -4707,7 +4952,25 @@ function endDrag(event) {
   if (drag && event.pointerId === drag.id) {
     if (drag.kind === 'brand' && drag.item.kind !== 'label') keepSettings();
     if (drag.kind === 'brand') brandReads();
+    var done = drag;
     drag = null;
+    if (done.kind === 'swipe') {
+      if (done.live) {
+        /* let go while it is moving and it carries on a little */
+        if (event.type === 'pointerup' && event.timeStamp - done.at < 80 && Math.abs(done.speed || 0) > 0.0004) glideTo(swipePosition + done.speed * 90);
+      } else if (done.jump && event.type === 'pointerup') {
+        remember();
+        glideTo(done.x / stageWidth());
+      }
+    } else if (done.kind === 'photos') {
+      liveShow('', false);
+      /* a tap on the other side of the divider picks that photo */
+      var doing = el('drag-does').value;
+      if (!done.live && event.type === 'pointerup' && mode === 'swipe' && viewMode === 'split' && (doing === 'first' || doing === 'second')) {
+        pickMove(done.x < stageWidth() * swipePosition ? 'first' : 'second');
+      }
+      paint();
+    }
   }
 }
 stage.addEventListener('pointerup', endDrag);
@@ -4741,51 +5004,15 @@ stage.addEventListener('wheel', function (event) {
   remember('wheel');
   var factor = event.deltaY < 0 ? 1.06 : 1 / 1.06;
   var list = mode === 'swipe' ? zoomList() : targets(hit.index);
-  list.forEach(function (cell) { zoomAt(cell, hit.rect, point.x, point.y, factor); });
+  zoomGroup(list, hit.rect, point.x, point.y, factor);
   paint();
 }, { passive: false });
-
-/* Pinch to zoom on a touch screen */
-var points = {};
-stage.addEventListener('pointerdown', function (event) { points[event.pointerId] = stagePoint(event); });
-stage.addEventListener('pointermove', function (event) {
-  if (!(event.pointerId in points)) return;
-  points[event.pointerId] = stagePoint(event);
-  var ids = Object.keys(points);
-  if (ids.length !== 2) return;
-  event.preventDefault();
-  drag = null;
-  moving = null;
-  var a = points[ids[0]];
-  var b = points[ids[1]];
-  var span = Math.hypot(a.x - b.x, a.y - b.y);
-  var mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  if (pinch) {
-    var factor = span / pinch.span;
-    var hit = mode === 'swipe' ? { index: 0, rect: grid.rects[0] } : cellAt(grid, mid.x, mid.y);
-    if (hit) {
-      remember('pinch');
-      var pinched = mode === 'swipe' ? zoomList() : targets(hit.index);
-      pinched.forEach(function (cell) { zoomAt(cell, hit.rect, mid.x, mid.y, factor); });
-      paintSoon();
-    }
-  }
-  pinch = { span: span };
-}, { passive: false });
-['pointerup', 'pointercancel'].forEach(function (type) {
-  stage.addEventListener(type, function (event) {
-    delete points[event.pointerId];
-    if (Object.keys(points).length < 2) pinch = null;
-  });
-});
 
 function stepZoom(factor) {
   var rect = (grid.rects[picked] || grid.rects[0]);
   if (!rect) return;
   remember('zoom-step');
-  activeCells().forEach(function (cell) {
-    zoomAt(cell, rect, rect.x + rect.width / 2, rect.y + rect.height / 2, factor);
-  });
+  zoomGroup(activeCells(), rect, rect.x + rect.width / 2, rect.y + rect.height / 2, factor);
   paint();
 }
 el('zoom-in').addEventListener('click', function () { stepZoom(1.1); });
@@ -4819,9 +5046,11 @@ el('photo-size').addEventListener('input', function () {
   var want = Number(el('photo-size').value) / 100;
   var rect = grid.rects[mode === 'swipe' ? 0 : Math.max(picked, 0)] || grid.rects[0];
   if (!rect) return;
-  activeCells().forEach(function (cell) {
-    zoomAt(cell, rect, rect.x + rect.width / 2, rect.y + rect.height / 2, want / cell.zoom);
-  });
+  /* the slider reads the first photo's size, and the others change by the same
+     amount, so two photos of different sizes stay lined up */
+  var sized = activeCells();
+  if (!sized.length) return;
+  zoomGroup(sized, rect, rect.x + rect.width / 2, rect.y + rect.height / 2, want / sized[0].zoom);
   el('photo-size-read').textContent = Math.round(want * 100) + '%';
   paint();
 });
@@ -4834,7 +5063,10 @@ el('photo-turn').addEventListener('input', function () {
   var want = Number(el('photo-turn').value);
   var rect = grid.rects[mode === 'swipe' ? 0 : Math.max(picked, 0)] || grid.rects[0];
   if (!rect) return;
-  activeCells().forEach(function (cell) { turnTo(cell, rect, want); });
+  var turned = activeCells();
+  if (!turned.length) return;
+  var by = want - (turned[0].turn || 0);
+  turned.forEach(function (cell) { turnTo(cell, rect, (cell.turn || 0) + by); });
   el('photo-turn-read').textContent = turnText(want);
   paint();
 });
@@ -5079,23 +5311,77 @@ function buildDrag() {
 function showTools() {
   var doing = el('drag-does').value;
   var swipe = mode === 'swipe';
-  el('moves').classList.toggle('hidden', !swipe);
-  el('zoom-field').classList.toggle('hidden', swipe);
   el('swipe-tools').classList.toggle('hidden', doing === 'cover' || doing === 'mark' || doing === 'label' || (swipe && doing === 'move'));
   el('split-tools').classList.toggle('hidden', !swipe);
-  ['move', 'first', 'second', 'both'].forEach(function (key) {
-    el('moves-' + key).classList.toggle('on', swipe && doing === key);
+}
+
+/* The row under the picture. It holds the buttons that pick what a drag or a
+   pinch moves, and gives its room to one line of words while a tool needs the
+   picture for something else. */
+function moveBar() {
+  var swipe = mode === 'swipe', doing = el('drag-does').value;
+  var filled = filledCells(), pair = cells.length === 2 && filled.length === 2;
+  var words = '', stop = '';
+  if (pins || areaPick) { words = el('nudge-note').textContent; stop = 'Cancel'; }
+  else if (lasso) { words = 'Draw a loop around it.'; stop = 'Done'; }
+  else if (brush) { words = brush.how === 'erase' ? 'Paint to erase and pinch to zoom.' : 'Paint to bring back and pinch to zoom.'; stop = 'Done'; }
+  else if (doing === 'label') words = 'Drag a label or the watermark.';
+  else if (doing === 'cover') words = 'Drag over what to cover. Drag a cover to move it.';
+  else if (doing === 'mark') words = 'Drag to draw a mark. Drag a mark to move it.';
+  else if (tool === 'video' && swipe) words = 'Drag to slide the divider.';
+  else if (filled.length < 2) words = filled.length ? 'Drag to move the photo and pinch to zoom it.' : '';
+  el('bar-say').textContent = words;
+  el('bar-say').classList.toggle('hidden', !words);
+  el('bar-stop').textContent = stop;
+  el('bar-stop').classList.toggle('hidden', !stop);
+  el('moves').classList.toggle('hidden', Boolean(words) || filled.length < 2);
+  var on = swipe ? doing : linkedZoom() ? (pair ? 'both' : 'all') : pair ? (picked === 0 ? 'first' : picked === 1 ? 'second' : '') : 'one';
+  ['move', 'first', 'second', 'both', 'one', 'all'].forEach(function (key) {
+    var button = el('moves-' + key);
+    var two = key === 'first' || key === 'second' || key === 'both';
+    button.classList.toggle('hidden', key === 'move' ? !swipe : two ? !swipe && !pair : swipe || pair);
+    button.classList.toggle('on', key === on);
+    button.setAttribute('aria-pressed', String(key === on));
   });
-  el('swipe-hint').textContent = doing === 'move' ? 'Drag left and right'
-    : doing === 'label' ? 'Drag a label or the watermark'
-    : doing === 'cover' ? 'Drag over what to cover, or drag a cover to move it'
-    : doing === 'mark' ? 'Drag to draw a mark'
-    : 'Drag a photo or the divider';
-  if (pins) el('swipe-hint').textContent = 'Tap spot ' + (pins.step % pins.count + 1);
-  if (areaPick) el('swipe-hint').textContent = 'Drag a box';
-  if (lasso) el('swipe-hint').textContent = 'Draw a loop around it';
-  if (brush) el('swipe-hint').textContent = brush.how === 'erase' ? 'Paint to erase' : 'Paint to bring back';
-  el('swipe-hint').classList.toggle('hidden', !swipe && !lasso && !brush);
+  el('moves-move').disabled = viewMode !== 'split';
+  if (cells.length) { el('moves-first').textContent = sideName(0); el('moves-second').textContent = sideName(1); }
+  el('bar-undo').classList.toggle('hidden', Boolean(pins || areaPick));
+  el('bar-undo').disabled = tool === 'mark' ? el('mark-undo').disabled : tool === 'cover' ? el('cover-undo').disabled
+    : lasso || brush ? el('bg-undo').disabled : !undoList.length;
+  if (lining || liningAll) liveShow('Lining up', true);
+  else if (el('live').classList.contains('busy')) liveShow('', false);
+}
+
+/* One place sets what moves, for Swipe and for Grid. */
+function pickMove(key) {
+  if (mode === 'swipe') {
+    lineMoves = key;
+    setDoing(key);
+    return;
+  }
+  el('zoom-scope').value = key === 'both' || key === 'all' ? 'all' : 'one';
+  if (key === 'first') picked = 0;
+  else if (key === 'second') picked = 1;
+  else if (key === 'one' && !(picked >= 0 && cells[picked] && cells[picked].image)) picked = filledCells()[0];
+  keepSettings();
+  paint();
+}
+['move', 'first', 'second', 'both', 'one', 'all'].forEach(function (key) {
+  el('moves-' + key).addEventListener('click', function () { pickMove(key); });
+});
+el('bar-stop').addEventListener('click', function () {
+  if (pins) cancelPins();
+  else if (areaPick) cancelArea();
+  else if (lasso) { cancelLasso(); bgButtons(); paint(); }
+  else if (brush) { cancelBrush(); bgButtons(); paint(); }
+});
+el('bar-undo').addEventListener('click', function () { undoNow(); });
+
+/* A result said where it can be seen: beside the controls, and over the picture
+   too while they are folded away. */
+function tell(text) {
+  say(text);
+  if (stacked() && document.body.classList.contains('shut') && !full) message(text, 'note');
 }
 
 /* The photos the arrows and Bigger and Smaller act on, and the cell they are
@@ -5120,17 +5406,7 @@ function nudge(dx, dy) {
   if (!rect || !list.length) return;
   remember('nudge');
   var gave = ensureRoom(list, rect);
-  var stopped = false;
-  list.forEach(function (cell) {
-    var at = placement(cell, rect);
-    var wantX = cell.fx + (cell.flip ? -dx : dx) / at.width, wantY = cell.fy + dy / at.height;
-    var held = clampCell(cell, rect, wantX, wantY);
-    var fx = held.fx;
-    var fy = held.fy;
-    if (Math.abs(fx - wantX) > 1e-9 || Math.abs(fy - wantY) > 1e-9) stopped = true;
-    cell.fx = fx;
-    cell.fy = fy;
-  });
+  var stopped = slideGroup(list, rect, -dx, -dy);
   say(gave ? ROOM_SAID : (stopped ? (freeMove ? 'The photo is as far over as it goes.' : 'The photo is as far over as it goes. Press Bigger to make room.') : ''));
   paint();
 }
@@ -5140,9 +5416,7 @@ function nudgeZoom(factor) {
   var list = moveList();
   if (!rect || !list.length) return;
   remember('size');
-  list.forEach(function (cell) {
-    zoomAt(cell, rect, rect.x + rect.width / 2, rect.y + rect.height / 2, factor);
-  });
+  zoomGroup(list, rect, rect.x + rect.width / 2, rect.y + rect.height / 2, factor);
   say('');
   paint();
 }
@@ -5966,8 +6240,10 @@ function lineUp(list, area) {
         askSpots(ask[0], ask.slice(1));
       }
     }
-    if (placed.length === 1 && !missed.length && (ways.face || ways.body)) message('Lined up by the points of the ' + (ways.face ? 'face' : 'body') + '.' + edges, true);
-    else if (placed.length === 1 && !missed.length && !parts) message('Lined up on ' + spots + ' matching spots' + (ways.closer ? ' with the closer match' : '') + (area ? ' inside the part' : '') + '.' + edges, true);
+    /* what comes next after a line up, one tap away */
+    var next = [['Fill the frame', fillFrame], ['Fix by tapping', function () { el('line-pins').click(); }]];
+    if (placed.length === 1 && !missed.length && (ways.face || ways.body)) message('Lined up by the points of the ' + (ways.face ? 'face' : 'body') + '.' + edges, true, next);
+    else if (placed.length === 1 && !missed.length && !parts) message('Lined up on ' + spots + ' matching spots' + (ways.closer ? ' with the closer match' : '') + (area ? ' inside the part' : '') + '.' + edges, true, next);
     else if (placed.length) message('Lined up ' + placed.map(photoName).join(' and ') + ' on ' + photoName(0) + how + '.' + edges, true);
     if (unsure.length) message('Check ' + unsure.map(photoName).join(' and ') + ', since the match there is weak. Two-point or Four-point line up can fix it.');
     if (missed.length) {
@@ -6041,8 +6317,8 @@ var PIN_SAY = {
 var PIN_AGAIN = ['first', 'second', 'third', 'fourth'];
 
 function pinNote(text) {
-  el('pin-note').textContent = text;
-  el('pin-note').classList.toggle('hidden', !text);
+  el('tap-note').textContent = text;
+  el('tap-note').classList.toggle('hidden', !text);
 }
 
 function pinSay() {
@@ -6050,7 +6326,6 @@ function pinSay() {
   var index = first ? 0 : pins.target, n = pins.step % pins.count;
   say(photoName(index) + (first ? PIN_SAY[pins.count][n] : ': tap the ' + PIN_AGAIN[n] + ' spot again.') + ' Hold and slide to place it exactly.');
   pinNote(el('nudge-note').textContent);
-  el('swipe-hint').textContent = 'Tap spot ' + (n + 1);
 }
 
 function startPins(count) {
@@ -6135,9 +6410,9 @@ function finishPins() {
   var opened = fit ? allowEdges() : false;
   if (fit && placeBy(ref, lineRect(0), cell, lineRect(target), fit)) {
     toneDirty = true;
-    say('Lined up on the two spots.' + (opened ? ' Move past the edges is now on.' : ''));
+    tell('Lined up on the two spots.' + (opened ? ' Move past the edges is now on.' : ''));
   } else {
-    say('Those spots need a size outside 20% to 800%. Press Two-point line up and tap them in the same order on both photos.');
+    tell('Those spots need a size outside 20% to 800%. Press Two-point line up and tap them in the same order on both photos.');
   }
   paint();
 }
@@ -6351,13 +6626,13 @@ function finishFour() {
     sane = Math.abs(a1) > ref.image.width * ref.image.height * 0.002 && a1 * a2 > 0;
   }
   if (!sane) {
-    say('Those four spots could not be used. Press Four-point line up and tap four spots spread out, not on one line, in the same order on both photos.');
+    tell('Those four spots could not be used. Press Four-point line up and tap four spots spread out, not on one line, in the same order on both photos.');
     paint();
     return;
   }
   remember();
   if (!warpOnto(cell.image, ref.image, m)) {
-    say('Those four spots could not be used. Press Four-point line up and try spots further apart.');
+    tell('Those four spots could not be used. Press Four-point line up and try spots further apart.');
     paint();
     return;
   }
@@ -6370,7 +6645,7 @@ function finishFour() {
   carryCut(target);
   bgButtons();
   toneDirty = true;
-  say('Lined up on the four spots, with the camera angle matched to ' + photoName(0) + '.' + (opened ? ' Move past the edges is now on.' : ''));
+  tell('Lined up on the four spots, with the camera angle matched to ' + photoName(0) + '.' + (opened ? ' Move past the edges is now on.' : ''));
   paint();
 }
 
@@ -6416,7 +6691,6 @@ function startArea() {
   areaPick = { split: swipePosition, down: null, box: null, path: [] };
   if (mode === 'swipe') swipePosition = 1;
   say(photoName(0) + ': draw around the part to line up on, like a scar, a mole or the treated area.');
-  el('swipe-hint').textContent = 'Draw around the part';
   lineButtons();
   paint();
 }
@@ -6457,7 +6731,7 @@ function finishArea() {
   showTools();
   lineButtons();
   if (!box || box.w < rect.width * 0.05 || box.h < rect.height * 0.05) {
-    say('The part is too small. Press Line up on a part and draw around a bigger part.');
+    tell('The part is too small. Press Line up on a part and draw around a bigger part.');
     paint();
     return;
   }
@@ -6500,6 +6774,8 @@ var VIEW_NAMES = { split: 'Split', see: 'See-through', diff: 'Differences' };
 
 function setView(next) {
   viewMode = VIEW_NAMES[next] ? next : 'split';
+  /* with no divider to slide, the second photo is the one to move */
+  if (viewMode !== 'split' && el('drag-does').value === 'move' && mode === 'swipe') pickMove('second');
   lineButtons();
   paint();
 }
@@ -6546,12 +6822,12 @@ function fillFrame() {
     return best;
   };
   if (covered(1, rect0.width / 2, rect0.height / 2)) {
-    say('The photos already fill the frame.');
+    tell('The photos already fill the frame.');
     return;
   }
   var low = 1, high = 8;
   if (!centreFor(high)) {
-    say('The photos overlap too little to fill the frame.');
+    tell('The photos overlap too little to fill the frame.');
     return;
   }
   for (var step = 0; step < 24; step++) {
@@ -6561,7 +6837,7 @@ function fillFrame() {
   var k = high * 1.004;
   var centre = centreFor(high);
   if (list.some(function (index) { return cells[index].zoom * k > 8; })) {
-    say('Filling the frame needs a size past 800%.');
+    tell('Filling the frame needs a size past 800%.');
     return;
   }
   remember();
@@ -6572,7 +6848,7 @@ function fillFrame() {
     pinAt(cell, rect, spot.u, spot.v, { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 });
   });
   allowEdges();
-  say((list.length === 2 ? 'Both photos' : 'The photos') + ' zoomed in ' + Math.round((k - 1) * 100) + '% to fill the frame.');
+  tell((list.length === 2 ? 'Both photos' : 'The photos') + ' zoomed in ' + Math.round((k - 1) * 100) + '% to fill the frame.');
   paint();
 }
 el('line-fill').addEventListener('click', fillFrame);
@@ -6683,6 +6959,7 @@ function forgetUndo() {
 }
 
 function undo() {
+  stopGlide();
   var now = snapshot();
   var snap = undoList.pop();
   while (snap && sameAs(snap, now)) snap = undoList.pop();
@@ -6712,11 +6989,9 @@ function undo() {
 function undoButtons() {
   var none = !undoList.length;
   el('line-undo').disabled = none;
-  el('fine-undo').disabled = none;
 }
 
 el('line-undo').addEventListener('click', undo);
-el('fine-undo').addEventListener('click', undo);
 
 /* Ctrl+Z undoes the last move of a photo, or the last cover or mark while
    those tools are open. A text box keeps its own undo. */
@@ -6725,11 +7000,14 @@ document.addEventListener('keydown', function (event) {
   var tag = event.target && event.target.tagName;
   if (tag === 'INPUT' && /^(text|date|number)$/.test(event.target.type) || tag === 'TEXTAREA') return;
   event.preventDefault();
+  undoNow();
+});
+function undoNow() {
   if (tool === 'mark') el('mark-undo').click();
   else if (tool === 'cover') el('cover-undo').click();
   else if (tool === 'photos' && (lasso || brush || cutting)) bgStep(bgPast, bgAhead);
   else undo();
-});
+}
 
 /* Ctrl+Y or Ctrl+Shift+Z brings back a background step while drawing or brushing. */
 document.addEventListener('keydown', function (event) {
@@ -9219,6 +9497,8 @@ function setFull(on) {
     document.exitFullscreen().catch(function () {});
   }
   if (on && mode !== 'swipe') picked = fullCell();
+  /* on a phone the picture gets the room first, and Fine tune opens the arrows */
+  if (on) fineOpen(!stacked());
   say('');
   paint();
 }
@@ -9236,16 +9516,15 @@ function stepCell(direction) {
 el('fine-prev').addEventListener('click', function () { stepCell(-1); });
 el('fine-next').addEventListener('click', function () { stepCell(1); });
 
-[].forEach.call(el('fine-moves').querySelectorAll('.btn'), function (button) {
-  button.addEventListener('click', function () { setDoing(button.dataset.value); paint(); });
-});
-
-el('fine-scope').addEventListener('click', function () {
-  el('zoom-scope').value = linkedZoom() ? 'one' : 'all';
+function fineOpen(on) {
+  document.body.classList.toggle('fine-open', on);
+  el('fine-tune').setAttribute('aria-expanded', String(on));
+}
+el('fine-tune').addEventListener('click', function () {
+  fineOpen(!document.body.classList.contains('fine-open'));
   paint();
 });
-
-var ORDINAL = ['First', 'Second'];
+el('fine-auto').addEventListener('click', function () { el('line-auto').click(); });
 
 /* The strip under the picture in full screen: which photo, what a drag does,
    and the arrows and sizes for the fine work. */
@@ -9254,12 +9533,9 @@ function fineControls() {
   var swipe = mode === 'swipe';
   var doing = el('drag-does').value;
   var list = filledCells();
-  ['fine-prev', 'fine-next', 'fine-read'].forEach(function (id) { el(id).classList.toggle('hidden', swipe); });
+  el('fine-cells').classList.toggle('hidden', swipe || list.length < 2);
+  el('fine-auto').disabled = el('line-auto').disabled;
   el('fine-prev').disabled = el('fine-next').disabled = list.length < 2;
-  el('fine-moves').classList.toggle('hidden', !swipe);
-  [].forEach.call(el('fine-moves').querySelectorAll('.btn'), function (button) {
-    button.classList.toggle('on', button.dataset.value === doing);
-  });
   var moving = swipe ? ['first', 'second', 'both'].indexOf(doing) >= 0 : doing === 'move';
   var act = moveList();
   var size = act.length ? Math.round(act[0].zoom * 1000) / 10 + '%' + (act[0].turn ? ', ' + turnText(act[0].turn) : '') : '';
@@ -9274,11 +9550,9 @@ function fineControls() {
   else if (doing === 'cover') text = 'Drag over what to cover, or drag a cover to move it.';
   else if (doing === 'mark') text = 'Drag to draw a mark, or drag a mark to move it.';
   else if (swipe && doing === 'move') text = 'Drag to slide the divider.';
-  else if (swipe) text = (doing === 'both' ? 'Both photos' : ORDINAL[doing === 'first' ? 0 : 1] + ' photo') + ', ' + size;
-  else text = list.length < 2 ? 'Drag to move the photo.' : linkedZoom() ? 'Moving both photos together.' : 'Moving this photo only.';
+  else if (swipe) text = (doing === 'both' ? 'Both photos' : sideName(doing === 'first' ? 0 : 1) + ', ' + size);
+  else text = list.length < 2 ? 'Drag to move the photo.' : linkedZoom() ? 'Moving every photo together.' : 'Moving this photo only.';
   el('fine-scope-say').textContent = text;
-  el('fine-scope').classList.toggle('hidden', swipe || !moving || list.length < 2);
-  el('fine-scope').textContent = linkedZoom() ? 'This one only' : 'Both together';
   el('fine-pad').classList.toggle('hidden', !moving);
 }
 
@@ -9318,15 +9592,9 @@ function setDoing(value) {
 }
 el('drag-does').addEventListener('change', function () { setDoing(el('drag-does').value); });
 
-/* Line up in Swipe remembers which photo it was moving, so going to Cover and
-   back does not reset it. */
-var lineMoves = 'second';
-['move', 'first', 'second', 'both'].forEach(function (key) {
-  el('moves-' + key).addEventListener('click', function () {
-    lineMoves = key;
-    setDoing(key);
-  });
-});
+/* Swipe remembers what was picked under the picture, so going to Cover and back
+   does not reset it. It starts on the divider, so nothing moves by accident. */
+var lineMoves = 'move';
 
 
 /* ---------- marks that hold their place on a photo ---------- */
@@ -10105,7 +10373,7 @@ function dragFor(name) {
   if (name === 'labels') return 'label';
   if (name === 'cover') return 'cover';
   if (name === 'mark') return 'mark';
-  if (name === 'line' && mode === 'swipe') return lineMoves;
+  if ((name === 'photos' || name === 'line') && mode === 'swipe') return lineMoves;
   return 'move';
 }
 
@@ -10127,8 +10395,27 @@ function pickTool(name) {
   else paint();
 }
 
+/* On a phone or an upright tablet the controls sit under the picture and start
+   folded. A tab opens them and a second tap on it folds them again. */
+var stackedQuery = window.matchMedia('(max-width: 999px), (orientation: portrait) and (max-width: 1200px)');
+function stacked() { return stackedQuery.matches; }
+function foldControls(shut) {
+  document.body.classList.toggle('shut', shut);
+  TOOLS.forEach(function (key) { el('tool-' + key).setAttribute('aria-expanded', String(key === tool && !(shut && stacked()))); });
+}
 TOOLS.forEach(function (key) {
-  el('tool-' + key).addEventListener('click', function () { pickTool(key); });
+  el('tool-' + key).setAttribute('aria-controls', 'panel-' + key);
+  el('tool-' + key).addEventListener('click', function () {
+    var again = stacked() && tool === key && !document.body.classList.contains('shut');
+    pickTool(key);
+    foldControls(again);
+    paint();
+  });
+});
+stackedQuery.addEventListener('change', function () { foldControls(document.body.classList.contains('shut')); });
+el('save-more').addEventListener('click', function () {
+  var open = el('save-bar').classList.toggle('open');
+  el('save-more').setAttribute('aria-expanded', String(open));
 });
 
 /* Saving */
@@ -10720,7 +11007,7 @@ document.addEventListener('paste', function (event) {
 });
 
 /* The version shown under About, raised with every release. */
-var APP_VERSION = '53';
+var APP_VERSION = '54';
 el('about-version').textContent = 'Version ' + APP_VERSION;
 
 /* ---------- groups of settings ---------- */
@@ -11436,6 +11723,7 @@ brandReads();
 fitCells();
 buildDrag();
 pickTool('photos');
+foldControls(true);
 if (keptAtStart && keptAtStart.mode === 'swipe') showMode('swipe');
 emptiesField();
 planApply();
